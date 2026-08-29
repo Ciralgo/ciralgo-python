@@ -19,10 +19,18 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
-from typing_extensions import Self
+
+# Self is only used in type annotations, which `from __future__ import
+# annotations` above evaluates lazily as strings. Guarding the import under
+# TYPE_CHECKING means the runtime never touches typing_extensions, so end
+# users on Python 3.11+ (where typing_extensions is NOT a hard runtime
+# dependency of this package per pyproject.toml) do not hit an ImportError
+# when they run `from ciralgo import Client`.
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 from ciralgo.errors import (
     AuthenticationError,
