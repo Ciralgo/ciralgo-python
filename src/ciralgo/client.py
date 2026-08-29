@@ -18,9 +18,19 @@ codegen toolchain as a hard dependency for every release.
 from __future__ import annotations
 
 import os
-from typing import Any, Dict, Iterator, List, Optional, Union
+from collections.abc import Iterator
+from typing import TYPE_CHECKING, Any
 
 import httpx
+
+# Self is only used in type annotations, which `from __future__ import
+# annotations` above evaluates lazily as strings. Guarding the import under
+# TYPE_CHECKING means the runtime never touches typing_extensions, so end
+# users on Python 3.11+ (where typing_extensions is NOT a hard runtime
+# dependency of this package per pyproject.toml) do not hit an ImportError
+# when they run `from ciralgo import Client`.
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 from ciralgo.errors import (
     AuthenticationError,
@@ -44,31 +54,31 @@ class _ChatCompletions:
     Accessed via `client.chat.completions.create(...)`.
     """
 
-    def __init__(self, client: "Client") -> None:
+    def __init__(self, client: Client) -> None:
         self._client = client
 
     def create(
         self,
         *,
         model: str,
-        messages: List[Dict[str, Any]],
-        temperature: Optional[float] = None,
-        max_tokens: Optional[int] = None,
+        messages: list[dict[str, Any]],
+        temperature: float | None = None,
+        max_tokens: int | None = None,
         stream: bool = False,
-        stream_options: Optional[Dict[str, Any]] = None,
-        tools: Optional[List[Dict[str, Any]]] = None,
-        tool_choice: Optional[Union[str, Dict[str, Any]]] = None,
-        response_format: Optional[Dict[str, Any]] = None,
-        idempotency_key: Optional[str] = None,
-        tags: Optional[Dict[str, str]] = None,
-    ) -> Union[Dict[str, Any], Iterator[Dict[str, Any]]]:
+        stream_options: dict[str, Any] | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
+        response_format: dict[str, Any] | None = None,
+        idempotency_key: str | None = None,
+        tags: dict[str, str] | None = None,
+    ) -> dict[str, Any] | Iterator[dict[str, Any]]:
         """Create a chat completion.
 
         Returns the JSON dict when stream=False. When stream=True, returns
         an iterator yielding the SSE chunks as decoded dicts. The final
         `data: [DONE]` sentinel is consumed by the iterator and ends it.
         """
-        body: Dict[str, Any] = {"model": model, "messages": messages}
+        body: dict[str, Any] = {"model": model, "messages": messages}
         if temperature is not None:
             body["temperature"] = temperature
         if max_tokens is not None:
@@ -84,7 +94,7 @@ class _ChatCompletions:
         if response_format is not None:
             body["response_format"] = response_format
 
-        headers: Dict[str, str] = {}
+        headers: dict[str, str] = {}
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
         if tags:
@@ -98,17 +108,17 @@ class _ChatCompletions:
 class _Embeddings:
     """Sub-resource for /v1/embeddings."""
 
-    def __init__(self, client: "Client") -> None:
+    def __init__(self, client: Client) -> None:
         self._client = client
 
     def create(
         self,
         *,
         model: str,
-        input: Union[str, List[str]],
-        encoding_format: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        body: Dict[str, Any] = {"model": model, "input": input}
+        input: str | list[str],
+        encoding_format: str | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {"model": model, "input": input}
         if encoding_format is not None:
             body["encoding_format"] = encoding_format
         return self._client._request("POST", "/v1/embeddings", body)
@@ -117,17 +127,17 @@ class _Embeddings:
 class _Usage:
     """Sub-resource for /v1/usage."""
 
-    def __init__(self, client: "Client") -> None:
+    def __init__(self, client: Client) -> None:
         self._client = client
 
     def get(
         self,
         *,
-        from_date: Optional[str] = None,
-        to_date: Optional[str] = None,
-        group_by: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        params: Dict[str, str] = {}
+        from_date: str | None = None,
+        to_date: str | None = None,
+        group_by: str | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, str] = {}
         if from_date:
             params["from"] = from_date
         if to_date:
@@ -140,20 +150,20 @@ class _Usage:
 class _Anthropic:
     """Sub-resource for /anthropic/v1/messages."""
 
-    def __init__(self, client: "Client") -> None:
+    def __init__(self, client: Client) -> None:
         self._client = client
 
     def messages_create(
         self,
         *,
         model: str,
-        messages: List[Dict[str, Any]],
+        messages: list[dict[str, Any]],
         max_tokens: int,
-        system: Optional[str] = None,
-        tools: Optional[List[Dict[str, Any]]] = None,
+        system: str | None = None,
+        tools: list[dict[str, Any]] | None = None,
         stream: bool = False,
-    ) -> Union[Dict[str, Any], Iterator[Dict[str, Any]]]:
-        body: Dict[str, Any] = {
+    ) -> dict[str, Any] | Iterator[dict[str, Any]]:
+        body: dict[str, Any] = {
             "model": model,
             "messages": messages,
             "max_tokens": max_tokens,
@@ -171,7 +181,7 @@ class _Anthropic:
 class _ChatNamespace:
     """`client.chat.completions.create(...)` plumbing."""
 
-    def __init__(self, client: "Client") -> None:
+    def __init__(self, client: Client) -> None:
         self.completions = _ChatCompletions(client)
 
 
@@ -191,8 +201,8 @@ class Client:
     def __init__(
         self,
         *,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
+        api_key: str | None = None,
+        base_url: str | None = None,
         timeout: float = DEFAULT_TIMEOUT_SEC,
     ) -> None:
         self.api_key = api_key or os.environ.get("CIRALGO_API_KEY")
@@ -211,16 +221,16 @@ class Client:
         self.anthropic = _Anthropic(self)
 
     # Sentinel close method for `with Client(...) as client:` patterns.
-    def __enter__(self) -> "Client":
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *_: Any) -> None:
+    def __exit__(self, *_: object) -> None:
         self.close()
 
     def close(self) -> None:
         self._http.close()
 
-    def _default_headers(self) -> Dict[str, str]:
+    def _default_headers(self) -> dict[str, str]:
         return {
             "Authorization": f"Bearer {self.api_key}",
             "User-Agent": USER_AGENT,
@@ -231,10 +241,10 @@ class Client:
         self,
         method: str,
         path: str,
-        json_body: Optional[Dict[str, Any]] = None,
-        extra_headers: Optional[Dict[str, str]] = None,
-        params: Optional[Dict[str, str]] = None,
-    ) -> Dict[str, Any]:
+        json_body: dict[str, Any] | None = None,
+        extra_headers: dict[str, str] | None = None,
+        params: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
         url = f"{self.base_url}{path}"
         try:
             resp = self._http.request(
@@ -255,9 +265,9 @@ class Client:
         self,
         method: str,
         path: str,
-        json_body: Dict[str, Any],
-        extra_headers: Optional[Dict[str, str]] = None,
-    ) -> Iterator[Dict[str, Any]]:
+        json_body: dict[str, Any],
+        extra_headers: dict[str, str] | None = None,
+    ) -> Iterator[dict[str, Any]]:
         """Stream SSE chunks from /v1/chat/completions or /anthropic/v1/messages.
 
         Yields decoded JSON chunks. Consumes and discards the `[DONE]`
@@ -293,21 +303,31 @@ class Client:
                     continue
                 try:
                     yield _json.loads(payload)
-                except Exception:
+                except ValueError:
                     # Skip malformed chunks rather than crash the stream.
+                    # json.loads raises JSONDecodeError (a ValueError subclass)
+                    # on non-JSON payloads; silent skip is the documented
+                    # SSE-consumer behaviour for robustness against occasional
+                    # keepalive comments or partial frames from misbehaving
+                    # upstreams.
                     continue
 
-    def _handle(self, resp: httpx.Response) -> Dict[str, Any]:
+    def _handle(self, resp: httpx.Response) -> dict[str, Any]:
         """Map a finished httpx.Response to a body dict or a typed exception."""
         if 200 <= resp.status_code < 300:
             if not resp.content:
                 return {}
             return resp.json()
 
-        # Error path. Pull what we can from the standard envelope.
+        # Error path. Pull what we can from the standard envelope. httpx
+        # delegates to stdlib json which raises ValueError (JSONDecodeError
+        # subclass) on non-JSON bodies. If the server returned garbage (or
+        # an HTML error page from a misconfigured proxy), fall through to
+        # {} and let the code below build a best-effort typed exception
+        # from status_code + headers.
         try:
             body = resp.json()
-        except Exception:
+        except ValueError:
             body = {}
 
         err_obj = body.get("error") if isinstance(body, dict) else None
@@ -320,7 +340,7 @@ class Client:
         except (TypeError, ValueError):
             retry_after = None
 
-        kwargs = dict(code=code, message=message, trace_id=trace_id, status_code=resp.status_code, retry_after=retry_after)
+        kwargs = {"code": code, "message": message, "trace_id": trace_id, "status_code": resp.status_code, "retry_after": retry_after}
         if resp.status_code == 400:
             raise ValidationError(**kwargs)
         if resp.status_code == 401:
@@ -348,8 +368,8 @@ class AsyncClient:
     def __init__(
         self,
         *,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
+        api_key: str | None = None,
+        base_url: str | None = None,
         timeout: float = DEFAULT_TIMEOUT_SEC,
     ) -> None:
         # Reuse the sync client's auth + URL resolution by constructing a
@@ -367,8 +387,8 @@ class AsyncClient:
     async def close(self) -> None:
         await self._http.aclose()
 
-    async def __aenter__(self) -> "AsyncClient":
+    async def __aenter__(self) -> Self:
         return self
 
-    async def __aexit__(self, *_: Any) -> None:
+    async def __aexit__(self, *_: object) -> None:
         await self.close()

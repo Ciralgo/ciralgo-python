@@ -22,16 +22,16 @@ spec triggers a coordinated SDK release.
 
 from importlib import metadata as _metadata
 
-from ciralgo.client import Client, AsyncClient
+from ciralgo.client import AsyncClient, Client
 from ciralgo.errors import (
-    CiralgoError,
     AuthenticationError,
-    PermissionError,
-    NotFoundError,
-    RateLimitError,
-    ValidationError,
-    UpstreamError,
+    CiralgoError,
     InternalError,
+    NotFoundError,
+    PermissionError,
+    RateLimitError,
+    UpstreamError,
+    ValidationError,
 )
 
 try:
@@ -41,15 +41,15 @@ except _metadata.PackageNotFoundError:
     __version__ = "0.0.0+unknown"
 
 __all__ = [
-    "Client",
     "AsyncClient",
-    "CiralgoError",
     "AuthenticationError",
-    "PermissionError",
-    "NotFoundError",
-    "RateLimitError",
-    "ValidationError",
-    "UpstreamError",
+    "CiralgoError",
+    "Client",
     "InternalError",
+    "NotFoundError",
+    "PermissionError",
+    "RateLimitError",
+    "UpstreamError",
+    "ValidationError",
     "__version__",
 ]
