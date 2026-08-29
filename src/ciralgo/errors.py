@@ -28,8 +28,6 @@ envelope by hand:
 
 from __future__ import annotations
 
-from typing import Optional
-
 
 class CiralgoError(Exception):
     """Base class for every Ciralgo SDK error.
@@ -43,9 +41,9 @@ class CiralgoError(Exception):
         *,
         code: str,
         message: str,
-        trace_id: Optional[str] = None,
-        status_code: Optional[int] = None,
-        retry_after: Optional[int] = None,
+        trace_id: str | None = None,
+        status_code: int | None = None,
+        retry_after: int | None = None,
     ) -> None:
         super().__init__(message)
         self.code = code

@@ -10,7 +10,7 @@ Uses `respx` to mock the HTTP layer. No live network calls. Tests cover:
   - typed error hierarchy
 """
 
-from typing import Iterator
+from collections.abc import Iterator
 
 import httpx
 import pytest
@@ -28,7 +28,6 @@ from ciralgo import (
     ValidationError,
     __version__,
 )
-
 
 # ── Construction ──────────────────────────────────────────────────────────
 
